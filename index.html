@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoiceGen: Simple Text-to-Speech Converter</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        /* CSS is embedded here for a single-file solution */
+
+        /* ---------------------------------------------------- */
+        /* 9. Clean Minimal Design with Centered Layout */
+        /* ---------------------------------------------------- */
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #f4f7f6; /* Light gray background */
+            display: flex;
+            justify-content: center;
+            align-items: flex-start; /* Align content to the top */
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .container {
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 700px; /* Max width for a pleasant reading experience */
+            margin-top: 5vh; /* Center content vertically, slightly higher */
+        }
+
+        /* Title Styling */
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 25px;
+            font-weight: 700;
+        }
+
+        /* ---------------------------------------------------- */
+        /* 1. Large Text Box */
+        /* ---------------------------------------------------- */
+        textarea {
+            width: 100%;
+            height: 180px;
+            padding: 15px;
+            margin-bottom: 20px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            resize: vertical; /* Allow vertical resizing */
+            font-size: 16px;
+            box-sizing: border-box;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            border-color: #007bff;
+            outline: none;
+        }
+
+        /* Form Group for Dropdown and Button */
+        .controls-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        /* ---------------------------------------------------- */
+        /* 2. Dropdown Menu */
+        /* ---------------------------------------------------- */
+        select {
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            background-color: #fff;
+            cursor: pointer;
+            min-width: 250px;
+        }
+
+        /* ---------------------------------------------------- */
+        /* 3. Button with Smooth Style */
+        /* ---------------------------------------------------- */
+        button {
+            padding: 12px 25px;
+            background-color: #007bff; /* Primary Blue */
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.1s;
+            flex-grow: 1; /* Make button take available space */
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        button:active {
+            transform: scale(0.99);
+        }
+
+        button:disabled {
+            background-color: #a0c4ff;
+            cursor: not-allowed;
+        }
+
+        /* ---------------------------------------------------- */
+        /* 5. Audio Player and Download Button Container */
+        /* ---------------------------------------------------- */
+        #audio-output {
+            display: none; /* Hidden by default */
+            flex-direction: column;
+            gap: 15px;
+            margin-top: 25px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+        }
+
+        audio {
+            width: 100%;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        }
+
+        /* ---------------------------------------------------- */
+        /* 6. Download Button Styling */
+        /* ---------------------------------------------------- */
+        #download-btn {
+            background-color: #28a745; /* Green for success/download */
+        }
+
+        #download-btn:hover {
+            background-color: #1e7e34;
+        }
+
+        /* ---------------------------------------------------- */
+        /* 7. Error Message */
+        /* ---------------------------------------------------- */
+        #message {
+            padding: 10px;
+            background-color: #ffe0e6; /* Light red background for error */
+            color: #d9534f; /* Darker red text */
+            border: 1px solid #f5c6cb;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+            display: none; /* Hidden by default */
+            font-weight: 500;
+        }
+
+        /* ---------------------------------------------------- */
+        /* 13. Loading Animation/Message */
+        /* ---------------------------------------------------- */
+        .loading-animation {
+            display: none; /* Hidden by default */
+            text-align: center;
+            color: #007bff;
+            font-size: 1.1em;
+            margin-bottom: 20px;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.6; }
+            100% { opacity: 1; }
+        }
+
+        /* ---------------------------------------------------- */
+        /* 8. Mobile Friendly and Responsive adjustments */
+        /* ---------------------------------------------------- */
+        @media (min-width: 600px) {
+            .controls-group {
+                flex-direction: row; /* Horizontal layout on wider screens */
+                align-items: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗣️ VoiceGen TTS</h1>
+        <div id="message" role="alert"></div> <textarea id="text-input" placeholder="Paste or type your text here. The Web Speech API is great for testing but for high-quality, downloadable audio, you'll need a premium service like Google Cloud TTS or OpenAI TTS." maxlength="5000"></textarea>
+
+        <div class="controls-group">
+            <select id="voice-select">
+                <option value="" disabled selected>Select a Voice Style</option>
+                </select>
+            
+            <button id="generate-btn">
+                Generate Speech
+            </button>
+        </div>
+        
+        <div id="loading-indicator" class="loading-animation">
+            Generating voice... please wait ⏳
+        </div>
+
+        <div id="audio-output">
+            <h3>Playback</h3>
+            <audio id="audio-player" controls></audio>
+            
+            <button id="download-btn" disabled>
+                Download Audio (.mp3)
+            </button>
+            <small>Note: Download is **disabled** when using the browser's native voices.</small>
+        </div>
+
+        <script>
+            // Get DOM elements
+            const textInput = document.getElementById('text-input');
+            const voiceSelect = document.getElementById('voice-select');
+            const generateBtn = document.getElementById('generate-btn');
+            const audioOutput = document.getElementById('audio-output');
+            const audioPlayer = document.getElementById('audio-player');
+            const downloadBtn = document.getElementById('download-btn');
+            const messageDiv = document.getElementById('message');
+            const loadingIndicator = document.getElementById('loading-indicator');
+
+            // Web Speech API Synthesis Object
+            const synth = window.speechSynthesis;
+            let voices = [];
+
+            // Helper function to show messages (errors or success)
+            function showMessage(text, isError = true) {
+                messageDiv.textContent = text;
+                // Set appropriate background/text color for error or info
+                messageDiv.style.backgroundColor = isError ? '#ffe0e6' : '#d4edda';
+                messageDiv.style.color = isError ? '#721c24' : '#155724';
+                messageDiv.style.display = 'block';
+            }
+
+            // Helper function to hide the message
+            function hideMessage() {
+                messageDiv.style.display = 'none';
+            }
+
+            // Function to populate the voice dropdown
+            function populateVoiceList() {
+                // Get all available voices from the browser's TTS engine
+                voices = synth.getVoices().sort((a, b) => {
+                    const aname = a.name.toUpperCase();
+                    const bname = b.name.toUpperCase();
+                    if (aname < bname) return -1;
+                    if (aname > bname) return +1;
+                    return 0;
+                });
+
+                voiceSelect.innerHTML = '<option value="" disabled selected>Select a Voice Style</option>'; // Clear existing
+                
+                // Add a few custom voice options based on style and gender
+                const voiceStyles = [
+                    { name: "Deep Male", keywords: ['male', 'google', 'en-us'], rate: 0.9 },
+                    { name: "Soft Female", keywords: ['female', 'google', 'en-us'], rate: 1.0 },
+                    { name: "Fast Narration", keywords: ['male', 'en-gb'], rate: 1.3 },
+                    { name: "Conversational", keywords: ['female', 'en-gb'], rate: 1.0 },
+                ];
+
+                voiceStyles.forEach(style => {
+                    // Find the best matching voice for the style
+                    const matchingVoice = voices.find(v => 
+                        style.keywords.every(k => v.name.toLowerCase().includes(k))
+                    );
+
+                    if (matchingVoice) {
+                        // Use the voice URI as the value, and set the custom rate
+                        const value = `${matchingVoice.name}|${matchingVoice.lang}|${style.rate}`;
+                        const option = new Option(`${style.name} (${matchingVoice.lang})`, value);
+                        voiceSelect.appendChild(option);
+                    }
+                });
+
+                // Add a divider and the rest of the available voices
+                const divider = document.createElement('optgroup');
+                divider.label = '— All Browser Voices —';
+                voiceSelect.appendChild(divider);
+
+                voices.forEach(voice => {
+                    const value = `${voice.name}|${voice.lang}|1.0`;
+                    const option = new Option(`${voice.name} (${voice.lang})`, value);
+                    voiceSelect.appendChild(option);
+                });
+                
+                // If a voice was selected, keep it selected after repopulation
+                // This is needed because voices load asynchronously.
+                voiceSelect.value = voiceSelect.value || "";
+            }
+
+            // Run on load and whenever voices change (it's an async process)
+            // This is critical for mobile browsers.
+            if (synth.onvoiceschanged !== undefined) {
+                synth.onvoiceschanged = populateVoiceList;
+            } else {
+                populateVoiceList();
+            }
+
+            // ----------------------------------------------------
+            // 4 & 14. Text to Speech Generation (Browser-Native Web Speech API)
+            // ----------------------------------------------------
+            function generateSpeech() {
+                const text = textInput.value.trim();
+                const selectedVoiceValue = voiceSelect.value;
+                hideMessage();
+                audioOutput.style.display = 'none';
+                
+                // 7. Show error if text box is empty
+                if (!text) {
+                    showMessage("Please enter some text to convert.", true);
+                    return;
+                }
+
+                // Stop any previous speech
+                if (synth.speaking) {
+                    synth.cancel();
+                }
+
+                // 14. Check for long text input (Web Speech API limit)
+                if (text.length > 5000) {
+                    showMessage("The browser's native TTS has a text limit. For longer text, you'll need to use a premium external API like Google Cloud TTS or OpenAI TTS.", true);
+                    // You can truncate here if you want to proceed anyway: text = text.substring(0, 5000);
+                    // For this example, we'll stop.
+                    return;
+                }
+                
+                // Parse the selected voice value
+                if (!selectedVoiceValue) {
+                    showMessage("Please select a voice style first.", true);
+                    return;
+                }
+                const [voiceName, voiceLang, rate] = selectedVoiceValue.split('|');
+                const selectedVoice = voices.find(v => v.name === voiceName && v.lang === voiceLang);
+
+
+                // 13. Show loading indicator
+                loadingIndicator.style.display = 'block';
+                generateBtn.disabled = true;
+
+                // Create the SpeechSynthesisUtterance object
+                const utterance = new SpeechSynthesisUtterance(text);
+                
+                // Set voice properties
+                utterance.voice = selectedVoice;
+                utterance.rate = parseFloat(rate); // Set the selected rate
+                utterance.pitch = 1.0; // Default pitch
+                utterance.volume = 1.0; // Default volume
+
+                // Event listener for when speech finishes
+                utterance.onend = function() {
+                    loadingIndicator.style.display = 'none';
+                    generateBtn.disabled = false;
+                    
+                    // 5. Show the audio player container
+                    audioOutput.style.display = 'flex';
+                    showMessage("Speech successfully generated and playing. (Using browser's native voices)", false);
+                    
+                    // NOTE: With the native Web Speech API, we can't get an MP3 file,
+                    // so the audio player is implicitly controlled by the browser,
+                    // and the download button must remain disabled.
+                    downloadBtn.disabled = true;
+                    downloadBtn.textContent = 'Download (API Required)';
+
+                    // Since we can't get a source URL from native speech,
+                    // we manually play the utterance, and the audio element remains a placeholder.
+                    // If you use an external API (see below), you set audioPlayer.src here.
+                };
+
+                // Event listener for error
+                utterance.onerror = function(event) {
+                    loadingIndicator.style.display = 'none';
+                    generateBtn.disabled = false;
+                    // 7. Show API failure error
+                    showMessage(`Speech generation error: ${event.error}. Try a different voice or a shorter text.`, true);
+                    audioOutput.style.display = 'none';
+                };
+
+                // Start speaking
+                synth.speak(utterance);
+                
+                // HACK: To allow playback with the browser's audio controls for simplicity,
+                // we'll play a silent audio snippet on some systems (like iOS)
+                // where the audio element is needed to initiate Web Speech.
+                audioPlayer.src = '';
+            }
+
+            // ----------------------------------------------------
+            // External API Placeholder (For realistic human voices & MP3 download)
+            // ----------------------------------------------------
+            /*
+            // 4. Instructions for API Key (Example using a hypothetical 'MyTTS' API)
+            // 
+            // 1. **Sign Up:** Go to the provider's website (e.g., Google Cloud, OpenAI, Azure).
+            // 2. **Get Key:** Create a project and generate an **API Key**. 
+            //    NEVER expose this key directly in client-side JavaScript for a production site.
+            //    For a beginner/test site, you might define it here:
+            //
+            // const API_KEY = 'YOUR_API_KEY_HERE'; 
+            //
+            // 3. **Backend Requirement:** In a real-world scenario, you would need a small backend server 
+            //    (e.g., Node.js, Python) to securely call the external TTS API,
+            //    convert the returned audio data (e.g., base64 string) into a downloadable file,
+            //    and pass a temporary link back to the front-end.
+            
+            async function generateSpeechWithExternalAPI(text, voice) {
+                // In a real implementation:
+                // 1. Call your secure backend endpoint (e.g., '/api/convert-tts').
+                // 2. Backend calls Google Cloud/OpenAI/etc. using the secure API key.
+                // 3. Backend receives MP3 data.
+                // 4. Backend returns a temporary URL or the base64-encoded audio data to the front-end.
+                
+                // Example of what would happen upon success:
+                // const audioDataUrl = 'data:audio/mp3;base64,...'; // Base64 audio data
+                
+                // audioPlayer.src = audioDataUrl; // Set player source
+                // audioPlayer.load();
+                // audioPlayer.play();
+                
+                // downloadBtn.onclick = function() {
+                //     const link = document.createElement('a');
+                //     link.href = audioDataUrl;
+                //     link.download = 'tts_audio.mp3'; // 6. Save as MP3
+                //     link.click();
+                // };
+                
+                // downloadBtn.disabled = false;
+                // downloadBtn.textContent = 'Download Audio (.mp3)';
+            }
+            */
+
+            // Event listener for the generate button
+            generateBtn.addEventListener('click', generateSpeech);
+            
+            // Allow pressing Enter key to generate speech
+            textInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) { // Prevents accidental submission on multiline paste
+                    e.preventDefault();
+                    generateSpeech();
+                }
+            });
+            
+            // Initial call to hide the download button/audio output container
+            audioOutput.style.display = 'none';
+
+        </script>
+    </div>
+</body>
+</html>
